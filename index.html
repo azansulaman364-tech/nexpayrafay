@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NexPay - Payment Portal</title>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<style>
+  :root {
+    --bg: #070d19; --card: #0f172a; --card2: #131f38; --border: #1e2d4a;
+    --text: #e2e8f0; --muted: #94a3b8; --primary: #10b981;
+    --primary-dark: #059669; --accent: #6366f1; --danger: #f87171; --warning: #fbbf24;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding-bottom: 40px; min-height: 100vh; }
+
+  #authView { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; background: radial-gradient(circle at top, #102a24 0%, #070d19 60%); }
+  .auth-card { width: 100%; max-width: 400px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 26px; box-shadow: 0 10px 35px rgba(0,0,0,0.5); }
+  .auth-logo { text-align: center; font-size: 24px; font-weight: 800; color: #fff; margin-bottom: 6px; }
+  .auth-logo span { color: var(--primary); }
+  .auth-sub { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 22px; }
+  .field { margin-bottom: 13px; }
+  .field label { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; }
+  input, select { width: 100%; background: #09101f; border: 1px solid var(--border); color: var(--text); padding: 12px 13px; border-radius: 9px; font-size: 14px; outline: none; }
+  input:focus, select:focus { border-color: var(--primary); }
+  .auth-btn { width: 100%; background: linear-gradient(90deg, var(--primary-dark), var(--primary)); color: #03130c; font-weight: 800; padding: 13px; border: none; border-radius: 9px; cursor: pointer; font-size: 14px; margin-top: 6px; }
+  .auth-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .auth-err { color: var(--danger); font-size: 12.5px; margin-top: 8px; display: none; text-align: center; font-weight: 600; }
+  .auth-ok { color: var(--primary); font-size: 12.5px; margin-top: 8px; display: none; text-align: center; font-weight: 600; }
+  .otp-info { font-size: 13px; color: #cbd5e1; text-align: center; margin-bottom: 14px; line-height: 1.5; }
+  .otp-info b { color: var(--primary); }
+  .resend-row { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12px; }
+  .link-btn { background: none; border: none; color: var(--primary); cursor: pointer; font-weight: 700; font-size: 12px; }
+  .back-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 600; }
+
+  #portalView { display: none; }
+  .navbar { background: #0b1222; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 10px; position: sticky; top: 0; z-index: 20; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 19px; color: #fff; }
+  .brand span.logo { color: var(--primary); font-size: 22px; }
+  .brand-tag { background: #1e293b; color: var(--primary); font-size: 11px; padding: 4px 9px; border-radius: 6px; font-weight: 600; }
+  .nav-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .nav-btn { background: #17233d; color: #cbd5e1; border: 1px solid #263858; padding: 7px 12px; border-radius: 8px; font-size: 12px; cursor: pointer; font-weight: 600; }
+  .nav-btn.active { background: var(--primary); color: #04130d; border-color: var(--primary); }
+  .logout-btn { background: rgba(248,113,113,0.15); color: #f87171; border: 1px solid rgba(248,113,113,0.4); padding: 7px 11px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--accent)); display: flex; align-items: center; justify-content: center; font-weight: bold; color: #fff; font-size: 13px; }
+
+  .container { max-width: 960px; margin: 18px auto; padding: 0 14px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
+  .summary-top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 18px; }
+  .summary-left h2 { font-size: 23px; color: #fff; }
+  .summary-left p { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .summary-right { text-align: right; }
+  .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px; }
+  .big-amt { font-size: 26px; font-weight: 800; color: #fff; }
+  .green { color: var(--primary); }
+
+  .stats-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .stat-box { flex: 1; min-width: 150px; background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 15px; text-align: center; }
+  .stat-box .val { font-size: 18px; font-weight: 700; color: var(--primary); margin-top: 4px; }
+
+  .section-title { font-size: 17px; font-weight: 700; color: #fff; margin-bottom: 15px; display: flex; align-items: center; gap: 9px; }
+  .icon-box { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: bold; }
+  .green-bg { background: rgba(16,185,129,0.18); color: var(--primary); }
+  .indigo-bg { background: rgba(99,102,241,0.18); color: #818cf8; }
+
+  .mini-tags { display: flex; gap: 8px; margin: 8px 0 14px; }
+  .mini-tags span { background: #17233d; color: var(--muted); font-size: 11px; padding: 4px 9px; border-radius: 5px; }
+
+  .primary-btn { width: 100%; background: linear-gradient(90deg, var(--primary-dark), var(--primary)); color: #03130c; font-weight: 800; padding: 13px; border: none; border-radius: 9px; margin-top: 14px; cursor: pointer; font-size: 14px; }
+  .secondary-btn { width: 100%; background: #fff; color: #0f172a; font-weight: 800; padding: 13px; border: none; border-radius: 9px; margin-top: 14px; cursor: pointer; font-size: 14px; }
+  .divider-box { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+
+  .ledger-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+  .filter-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .filter-btns button { background: #17233d; color: #cbd5e1; border: none; padding: 7px 11px; border-radius: 7px; font-size: 12px; cursor: pointer; }
+  .filter-btns button.active { background: var(--primary); color: #04130d; font-weight: 700; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+  th { text-align: left; color: var(--muted); padding: 9px 7px; border-bottom: 1px solid var(--border); font-weight: 600; }
+  td { padding: 11px 7px; border-bottom: 1px solid #14203a; vertical-align: top; }
+  .pill { display: inline-block; padding: 3px 9px; border-radius: 5px; font-size: 11px; font-weight: 700; }
+  .pill-success { background: rgba(16,185,129,0.18); color: var(--primary); }
+  .pill-pending { background: rgba(251,191,36,0.18); color: var(--warning); }
+  .pill-deposit { background: #1e293b; color: #93c5fd; }
+  .verify-btn { background: var(--primary); color: #04130d; border: none; padding: 4px 8px; border-radius: 5px; font-size: 10px; font-weight: 800; cursor: pointer; margin-top: 4px; display: block; }
+
+  @media(max-width: 600px) { .summary-right { text-align: left; } th, td { font-size: 11px; padding: 8px 5px; } }
+</style>
+</head>
+<body>
+
+<!-- AUTH VIEW -->
+<div id="authView">
+  <div class="auth-card">
+    <div class="auth-logo">⚡ Nex<span>Pay</span></div>
+    <div class="auth-sub">Payment Portal Login</div>
+
+    <form id="loginForm" onsubmit="handleLogin(event)">
+      <div class="field">
+        <label>Username or Email</label>
+        <input type="text" id="loginUser" placeholder="Enter username or email" required>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="loginPass" placeholder="••••••••" required>
+      </div>
+      <div class="auth-err" id="loginErr">Galat username ya password!</div>
+      <button type="submit" class="auth-btn" id="loginSubmitBtn">Login & Send OTP</button>
+    </form>
+
+    <form id="otpForm" style="display:none;" onsubmit="verifyOtp(event)">
+      <div class="otp-info">
+        Aapke Gmail <b id="otpEmailDisplay">-</b> par 6-digit OTP bheja gaya hai.<br>
+        Email check karein aur OTP enter karein.
+      </div>
+      <div class="field">
+        <label>Enter 6-Digit OTP</label>
+        <input type="text" id="otpInput" placeholder="e.g. 123456" maxlength="6" inputmode="numeric" required>
+      </div>
+      <div class="auth-err" id="otpErr">Galat OTP ya OTP expire ho gaya!</div>
+      <div class="auth-ok" id="otpOk">OTP verify ho gaya! Login ho raha hai...</div>
+      <button type="submit" class="auth-btn" id="otpVerifyBtn">Verify OTP & Login</button>
+      <div class="resend-row">
+        <button type="button" class="back-btn" onclick="backToLogin()">← Back</button>
+        <button type="button" class="link-btn" onclick="resendOtp()">Resend OTP</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- PORTAL VIEW -->
+<div id="portalView">
+  <div class="navbar">
+    <div class="brand"><span class="logo">⚡</span> NexPay <span class="brand-tag">Payment Portal</span></div>
+    <div class="nav-right">
+      <button class="nav-btn">English ▾</button>
+      <button class="nav-btn">PAY PARTNER</button>
+      <button class="nav-btn active">Portal</button>
+      <div class="avatar" id="userAvatar">R</div>
+      <button class="logout-btn" onclick="handleLogout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <div class="summary-top">
+        <div class="summary-left">
+          <h2>Payment Portal</h2>
+          <p id="welcomeText">Welcome</p>
+        </div>
+        <div class="summary-right">
+          <div class="label">Total Deposited</div>
+          <div class="big-amt" id="totalDeposited">₹0</div>
+          <div class="label" style="margin-top: 8px;">Withdrawable</div>
+          <div class="big-amt green" id="withdrawableAmt">₹0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-box"><div class="label">UPI</div><div class="val" id="upiTotal">₹0</div></div>
+      <div class="stat-box"><div class="label">P2P</div><div class="val" id="p2pTotal">₹0</div></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><span class="icon-box green-bg">↓</span> Add Funds</div>
+      <label class="label">Amount (INR)</label>
+      <input type="number" id="amountInput" placeholder="Enter amount" min="100" max="100000">
+      <div class="mini-tags"><span>Min ₹100</span><span>Max ₹100,000</span></div>
+
+      <label class="label" style="margin-top: 10px;">Payment Gateway</label>
+      <select id="gatewaySelect">
+        <option value="UPI">UPI Direct - SilkPay</option>
+        <option value="P2P">UPI P2P - TopPay India (P2P)</option>
+      </select>
+
+      <button class="primary-btn" onclick="createPayment()">Create Payment Link</button>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><span class="icon-box indigo-bg">↑</span> Settlement Request</div>
+      <div class="label">Available balance: <b class="green" id="availBalance">₹0</b> (Min 500 USDT • Rate 107/108)</div>
+      <label class="label" style="margin-top: 10px;">Settlement Amount (INR)</label>
+      <input type="number" id="settleAmt" placeholder="Enter gross amount">
+      <label class="label" style="margin-top: 10px;">Select Saved Wallet</label>
+      <select id="savedWallet"><option value="">-- Select Wallet --</option><option>Main Binance (TRC20)</option></select>
+      <div class="divider-box">
+        <div class="label">OR ADD NEW USDT (TRC20) WALLET</div>
+        <input type="text" id="walletName" placeholder="Wallet Name (e.g. My Binance)">
+        <input type="text" id="walletAddr" placeholder="USDT TRC20 Address" style="margin-top: 8px;">
+      </div>
+      <button class="secondary-btn" onclick="submitSettlement()">Submit Settlement Request</button>
+    </div>
+
+    <div class="card">
+      <div class="ledger-head">
+        <div><h3 style="color:#fff;">Transaction Ledger</h3><div class="label" id="txCount">0 transactions</div></div>
+        <div class="filter-btns"><button class="active">Today</button><button>All Time</button><button>Custom</button><button>All Status ▾</button></div>
+      </div>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead><tr><th>DATE</th><th>TYPE</th><th>REQUESTED</th><th>PAID</th><th>ID / DETAILS</th><th>STATUS</th></tr></thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const EMAILJS_CONFIG = {
+    PUBLIC_KEY: "tCAgMBQO-D-oNqF6J",
+    SERVICE_ID: "service_x8yhtjq",
+    TEMPLATE_ID: "template_zvnx7ws"
+  };
+  emailjs.init({ publicKey: EMAILJS_CONFIG.PUBLIC_KEY });
+
+  const USERS_KEY = 'nexpay_users_v7';
+  const SESSION_KEY = 'nexpay_session_v7';
+  const WALLET_KEY = 'nexpay_wallet_v7';
+
+  let pendingUser = null, pendingOtp = null, otpExpiry = 0;
+
+  function getUsers() {
+    let users = JSON.parse(localStorage.getItem(USERS_KEY)) || [];
+    if (!users.find(u => u.username.toLowerCase() === 'rafay')) {
+      users.push({ username: 'Rafay', email: 'ms32967984646@gmail.com', telegram: '@Rafay', password: 'Rafay123' });
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    }
+    return users;
+  }
+
+  function getWalletState() {
+    let state = JSON.parse(localStorage.getItem(WALLET_KEY));
+    if (!state) {
+      state = { totalDeposited: 0, withdrawable: 0, upiTotal: 0, p2pTotal: 0, ledger: [] };
+      localStorage.setItem(WALLET_KEY, JSON.stringify(state));
+    }
+    return state;
+  }
+  function saveWalletState(state) { localStorage.setItem(WALLET_KEY, JSON.stringify(state)); }
+  function fmtINR(n) { return '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+
+  function renderWallet() {
+    const s = getWalletState();
+    document.getElementById('totalDeposited').innerText = fmtINR(s.totalDeposited);
+    document.getElementById('withdrawableAmt').innerText = fmtINR(s.withdrawable);
+    document.getElementById('upiTotal').innerText = fmtINR(s.upiTotal);
+    document.getElementById('p2pTotal').innerText = fmtINR(s.p2pTotal);
+    document.getElementById('availBalance').innerText = fmtINR(s.withdrawable);
+    document.getElementById('txCount').innerText = s.ledger.length + ' transactions';
+
+    const tbody = document.getElementById('ledgerBody');
+    tbody.innerHTML = '';
+    s.ledger.forEach(item => {
+      const tr = document.createElement('tr');
+      const verifyBtn = item.status === 'Pending'
+        ? `<button class="verify-btn" onclick="verifyTx('${item.id}')">Verify / Success</button>` : '';
+      tr.innerHTML = `
+        <td>${item.date}</td>
+        <td><span class="pill pill-deposit">${item.type}</span></td>
+        <td>${fmtINR(item.requested)}</td>
+        <td>${item.status === 'Success' ? fmtINR(item.paid) : '—'}</td>
+        <td>${item.details}</td>
+        <td><span class="pill ${item.status === 'Success' ? 'pill-success' : 'pill-pending'}">${item.status}</span>${verifyBtn}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function verifyTx(id) {
+    const s = getWalletState();
+    const tx = s.ledger.find(x => x.id === id);
+    if (!tx || tx.status === 'Success') return;
+    const amt = Number(tx.requested);
+    tx.status = 'Success'; tx.paid = amt;
+    s.totalDeposited = Number((s.totalDeposited + amt).toFixed(2));
+    s.withdrawable = Number((s.withdrawable + amt).toFixed(2));
+    if (tx.gateway === 'P2P') s.p2pTotal = Number((s.p2pTotal + amt).toFixed(2));
+    else s.upiTotal = Number((s.upiTotal + amt).toFixed(2));
+    saveWalletState(s); renderWallet();
+    alert('Payment Verified! ' + fmtINR(amt) + ' balance mein add ho gaya.');
+  }
+
+  function resetAuthMessages() {
+    document.getElementById('loginErr').style.display = 'none';
+    document.getElementById('otpErr').style.display = 'none';
+    document.getElementById('otpOk').style.display = 'none';
+  }
+  function generateOtp() { return String(Math.floor(100000 + Math.random() * 900000)); }
+
+  function handleLogin(e) {
+    e.preventDefault(); resetAuthMessages();
+    const id = document.getElementById('loginUser').value.trim().toLowerCase();
+    const pass = document.getElementById('loginPass').value;
+    const users = getUsers();
+    const found = users.find(u => (u.username.toLowerCase() === id || u.email.toLowerCase() === id) && u.password === pass);
+    if (!found) { document.getElementById('loginErr').style.display = 'block'; return; }
+    pendingUser = found;
+    sendOtpToEmail(found);
+  }
+
+  async function sendOtpToEmail(user) {
+    pendingOtp = generateOtp();
+    otpExpiry = Date.now() + 5 * 60 * 1000;
+    const loginBtn = document.getElementById('loginSubmitBtn');
+    loginBtn.disabled = true; loginBtn.innerText = 'Sending OTP to Gmail...';
+    try {
+      await emailjs.send(EMAILJS_CONFIG.SERVICE_ID, EMAILJS_CONFIG.TEMPLATE_ID, {
+        to_email: 'ms32967984646@gmail.com', email: 'ms32967984646@gmail.com',
+        name: user.username, user_name: user.username, otp: pendingOtp,
+        title: 'NexPay Login OTP', message: 'Aapka NexPay Login OTP hai: ' + pendingOtp
+      }, EMAILJS_CONFIG.PUBLIC_KEY);
+      document.getElementById('loginForm').style.display = 'none';
+      document.getElementById('otpForm').style.display = 'block';
+      document.getElementById('otpEmailDisplay').innerText = 'ms32967984646@gmail.com';
+      document.getElementById('otpInput').value = '';
+      document.getElementById('otpVerifyBtn').innerText = 'Verify OTP & Login';
+    } catch (err) {
+      document.getElementById('loginErr').style.display = 'block';
+      document.getElementById('loginErr').innerText = 'Email bhejne mein masla hua.';
+    } finally {
+      loginBtn.disabled = false; loginBtn.innerText = 'Login & Send OTP';
+    }
+  }
+
+  function verifyOtp(e) {
+    e.preventDefault(); resetAuthMessages();
+    const entered = document.getElementById('otpInput').value.trim();
+    if (!pendingUser || !pendingOtp) { document.getElementById('otpErr').style.display = 'block'; document.getElementById('otpErr').innerText = 'Session expire ho gaya. Dobara login karein.'; return; }
+    if (Date.now() > otpExpiry) { document.getElementById('otpErr').style.display = 'block'; document.getElementById('otpErr').innerText = 'OTP expire ho gaya! Resend karein.'; return; }
+    if (entered !== pendingOtp) { document.getElementById('otpErr').style.display = 'block'; document.getElementById('otpErr').innerText = 'Galat OTP! Gmail check karein.'; return; }
+    document.getElementById('otpOk').style.display = 'block';
+    const user = pendingUser; pendingUser = null; pendingOtp = null;
+    setTimeout(() => { localStorage.setItem(SESSION_KEY, JSON.stringify(user)); showPortal(user); }, 500);
+  }
+
+  function resendOtp() { if (!pendingUser) return; resetAuthMessages(); sendOtpToEmail(pendingUser); }
+  function backToLogin() {
+    pendingUser = null; pendingOtp = null;
+    document.getElementById('otpForm').style.display = 'none';
+    document.getElementById('loginForm').style.display = 'block';
+    document.getElementById('loginPass').value = ''; resetAuthMessages();
+  }
+
+  function showPortal(user) {
+    document.getElementById('authView').style.display = 'none';
+    document.getElementById('portalView').style.display = 'block';
+    document.getElementById('welcomeText').innerText = 'Welcome, ' + user.username + ' | Telegram: ' + (user.telegram || '-');
+    document.getElementById('userAvatar').innerText = (user.username || 'U').charAt(0).toUpperCase();
+    renderWallet();
+  }
+
+  function handleLogout() {
+    localStorage.removeItem(SESSION_KEY);
+    document.getElementById('portalView').style.display = 'none';
+    document.getElementById('authView').style.display = 'flex';
+    backToLogin();
+  }
+
+  window.onload = function () {
+    getUsers();
+    const session = JSON.parse(localStorage.getItem(SESSION_KEY));
+    if (session) showPortal(session);
+    else { document.getElementById('authView').style.display = 'flex'; document.getElementById('portalView').style.display = 'none'; }
+  };
+
+  /* ================= BACKEND PAYMENT FLOW ================= */
+  async function createPayment() {
+    const amt = Number(document.getElementById('amountInput').value);
+    if (!amt || amt < 100) { alert('Minimum amount ₹100 hai'); return; }
+    if (amt > 100000) { alert('Maximum amount ₹100,000 hai'); return; }
+
+    try {
+      const res = await fetch('/api/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: amt, name: 'Rafay', phone: '9999999999', email: 'ms32967984646@gmail.com' })
+      });
+
+      const result = await res.json();
+      const cashierUrl = result?.data?.data?.cashierUrl || result?.data?.cashierUrl;
+      if (cashierUrl) {
+        window.location.href = cashierUrl;
+      } else {
+        alert('Payment link create nahi hua: ' + JSON.stringify(result));
+      }
+    } catch (err) {
+      alert('Error: ' + err.message);
+    }
+  }
+
+  function submitSettlement() {
+    const amt = Number(document.getElementById('settleAmt').value);
+    const s = getWalletState();
+    if (!amt || amt <= 0) { alert('Settlement amount daalein'); return; }
+    if (amt > s.withdrawable) { alert('Amount withdrawable balance se zyada hai!'); return; }
+    s.withdrawable = Number((s.withdrawable - amt).toFixed(2));
+    s.ledger.unshift({
+      id: 'SET' + Date.now(),
+      date: new Date().toLocaleString('en-IN'),
+      type: 'SETTLEMENT',
+      requested: amt, paid: amt,
+      details: 'USDT TRC20 Settlement', gateway: 'USDT', status: 'Pending'
+    });
+    saveWalletState(s); renderWallet();
+    alert('Settlement request submit ho gayi!');
+  }
+</script>
+</body>
+</html>
