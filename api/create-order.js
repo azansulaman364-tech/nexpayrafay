@@ -3,7 +3,7 @@ export default async function handler(req, res) {
 
   try {
     const { amount, name, phone, email } = req.body;
-    const token = process.env.SILKPAY_TOKEN;
+    const token = "gw_89fb09853df01bd33e658ba485a3dda874c2755aabbf9aebef0353a3d1889bb2";
     const orderNo = 'ORD-' + Date.now();
 
     const response = await fetch('https://api.silkpay.live/merchant/api/payin/create', {
